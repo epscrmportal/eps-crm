@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict'; import fs from 'node:fs';
+import * as c from '../public/js/core.js'; import { payroll, gst, incentive, volumetricWeight, barcode } from '../public/js/calc.js'; import { TARGETS, INCENTIVE_TIERS, COMPANY } from '../public/js/config.js';
+let n = 0; const ok = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+ok('payroll gives the same answers as the old page', () => {
+  const old = new Function('emp', 'totalDays', fs.readFileSync(new URL('./old-payroll-formula.txt', import.meta.url), 'utf8'));
+  const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), keys = ['present_days', 'weekly_off', 'holidays', 'absent', 'halfday', 'actual_present', 'actual_absent', 'per_day_calc', 'leave_available', 'leave_adjusted', 'leave_next', 'paid_days', 'deduction_days', 'monthly_salary', 'ot_salary', 'total_earned', 'pf', 'esic', 'p_tax', 'income_tax', 'total_deduction', 'net_salary', 'balance_salary'];
+  for (let i = 0; i < 20000; i++) { const days = r(28, 31), attendance = {}; for (let d = 1; d <= days; d++) if (Math.random() > .05) attendance[d] = ['P', 'P', 'P', 'A', 'H', 'HD', 'WO'][r(0, 6)];
+    const e = { gross_salary: r(8000, 90000), attendance, leave_pending: r(0, 12) / 2, adding_leaves: r(0, 4), ot_days: r(0, 6) / 2, p_tax: [undefined, null, '', 0, 200, 300][r(0, 5)], income_tax: r(0, 1) * r(0, 5000), advance: r(0, 3000), loan: r(0, 3000), salary_paid: r(0, 40000) };
+    const a = structuredClone(e); old(a, days); const b = payroll(structuredClone(e), days); for (const k of keys) assert.equal(b[k], a[k], `${k} case ${i}`); }
+});
+ok('GST splits always add back to the total', () => { for (let a = 1; a < 60000; a += 7.13) { const g = gst(a, 18, 'Maharashtra', a % 2 > 1 ? 'Gujarat' : 'Maharashtra'); assert.equal(c.round2(g.taxable + g.cgst + g.sgst + g.igst), g.total); assert.equal(c.round2(g.total + g.roundOff), g.grand); assert.ok(g.inter ? g.cgst === 0 : g.igst === 0); } const g = gst(1180, 18, 'Maharashtra', ''); assert.deepEqual([g.taxable, g.cgst, g.sgst, g.grand], [1000, 90, 90, 1180]); });
+ok('GST number check', () => { assert.ok(c.validGstin(COMPANY.gstin)); assert.ok(!c.validGstin('27AAFCE0777JIZE')); });
+ok('incentive steps', () => { const f = (r, d) => incentive(r, 30000, d, TARGETS, INCENTIVE_TIERS); assert.equal(f('telecaller', { calls: 1080, meetings: 48 }).amount, 7500); assert.equal(f('telecaller', { calls: 0, meetings: 0 }).amount, 0); assert.equal(f('field_exec', { meetings: 4 }).amount, 0); assert.equal(f('field_exec', { meetings: 18 }).amount, 6000); });
+ok('typed-in text cannot become code', () => { assert.equal(String(c.html`<b title="${'"><img onerror=x>'}">${'<script>'}</b>`), '<b title="&quot;&gt;&lt;img onerror=x&gt;">&lt;script&gt;</b>'); });
+ok('CSV reads and writes safely', () => { const rows = [['a', 'b'], ['x,"y"', 'line\ntwo']]; assert.deepEqual(c.parseCsv(c.toCsv(rows)), rows); assert.match(c.toCsv([['=HYPERLINK("x")']]), /'=HYPERLINK/); assert.match(c.toCsv([['+91 98200 11111']]), /^\ufeff\+91/); });
+ok('dates follow Indian time', () => { assert.equal(c.dayOf('2026-12-31T19:00:00Z'), '2027-01-01'); assert.equal(c.addDays('2026-02-28', 1), '2026-03-01'); assert.equal(c.addMonths('2026-01', -1), '2025-12'); assert.equal(c.daysInMonth('2028-02'), 29); assert.equal(c.weekStart('2026-12-26'), '2026-12-20'); assert.equal(c.startOfDay('2026-12-01'), '2026-11-30T18:30:00.000Z'); });
+ok('amount in words', () => { assert.equal(c.amountInWords(1234567), 'Rupees Twelve Lakh Thirty Four Thousand Five Hundred Sixty Seven Only'); assert.equal(c.amountInWords(100.5), 'Rupees One Hundred and Fifty Paise Only'); });
+ok('volumetric weight', () => assert.equal(volumetricWeight({ length: 50, width: 40, height: 30, boxes: 2 }), 24));
+ok('barcode is well formed', () => { const w = [...barcode('EPS123456').matchAll(/width="(\d)"/g)].length; assert.equal(w, (9 + 2) * 3 + 4); });
+ok('a half day costs half a day once that is switched on', () => { const a = Object.fromEntries([...Array(30)].map((_, i) => [i + 1, 'P'])); a[3] = 'HD'; const f = (o, x) => payroll({ gross_salary: 30000, attendance: a, adding_leaves: 0, leave_pending: 0, ...o }, 30).paid_days; assert.equal(f({}), 28.5); assert.equal(f({ fair: true }), 29.5); assert.equal(f({ fair: true, adding_leaves: 2 }), 30); });
+ok('several phone numbers in one cell', () => { assert.deepEqual(c.phonesIn('9811100004 / 98111 00005'), ['9811100004', '98111 00005']); assert.deepEqual(c.phonesIn('98111000049811100005'), ['9811100004', '9811100005']); assert.deepEqual(c.phonesIn('+91 98111-00004'), ['+91 98111-00004']); assert.deepEqual(c.phonesIn('12345'), []); });
+console.log(`${n} checks passed`);

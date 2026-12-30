@@ -1,0 +1,94 @@
+
+            const attendance = emp.attendance || {};
+
+            // Count every attendance code directly from the grid (like
+            // COUNTIF in the spreadsheet) rather than guessing from the
+            // calendar - accounts can mark any day as P/A/H/HD/WO by hand.
+            let presentDays = 0, weeklyOff = 0, holidays = 0, absentDays = 0, halfDays = 0;
+            for (let d = 1; d <= totalDays; d++) {
+                const code = (attendance[d] || 'P').toUpperCase();
+                if (code === 'P') presentDays++;
+                else if (code === 'WO') weeklyOff++;
+                else if (code === 'H') holidays++;
+                else if (code === 'A') absentDays++;
+                else if (code === 'HD') halfDays++;
+            }
+
+            emp.present_days = presentDays;
+            emp.weekly_off = weeklyOff;
+            emp.holidays = holidays;
+            emp.absent = absentDays;
+            emp.halfday = halfDays;
+            emp.month_days = totalDays;
+
+            const totalHalfDays = halfDays * 0.5;
+            emp.total_halfday = totalHalfDays;
+
+            // Actual present / actual absent (spreadsheet columns AV / AW)
+            const actualPresent = presentDays + weeklyOff + holidays - totalHalfDays;
+            const actualAbsent = absentDays + totalHalfDays;
+            emp.actual_present = actualPresent;
+            emp.actual_absent = actualAbsent;
+            emp.total_days = actualPresent + actualAbsent; // sanity-check column, should equal month days
+
+            // Per-day rate
+            const perDay = emp.gross_salary / totalDays;
+            emp.per_day_calc = perDay;
+
+            // Leave: opening balance + this month's accrual, automatically
+            // used to cover absences up to whatever leave is available
+            // (spreadsheet columns AY-BC)
+            const leavePending = parseFloat(emp.leave_pending) || 0;
+            const addingLeaves = parseFloat(emp.adding_leaves) || 0;
+            const leaveAvailable = leavePending + addingLeaves;
+            const leaveAdjusted = Math.min(leaveAvailable, actualAbsent);
+            const leaveNext = leaveAvailable - leaveAdjusted;
+
+            emp.leave_available = leaveAvailable;
+            emp.leave_adjusted = leaveAdjusted;
+            emp.leave_next = leaveNext;
+
+            // Paid days = actual present + absences covered by leave
+            const paidDays = actualPresent + leaveAdjusted;
+            const deductionDays = actualAbsent - leaveAdjusted;
+            emp.paid_days = paidDays;
+            emp.deduction_days = deductionDays;
+
+            // Earnings
+            const otDays = parseFloat(emp.ot_days) || 0;
+            const monthlySalary = Math.round(paidDays * perDay);
+            const otSalary = Math.round(otDays * perDay);
+            const totalEarned = monthlySalary + otSalary;
+
+            emp.monthly_salary = monthlySalary;
+            emp.ot_salary = otSalary;
+            emp.total_earned = totalEarned;
+
+            // Statutory deductions - PF: 12% of monthly salary, capped at a
+            // flat Rs 1800 once monthly salary exceeds Rs 15,000. ESIC:
+            // 0.75% of total earned, but only while total earned is at or
+            // under the Rs 21,000/month ESIC wage ceiling (matches the
+            // source spreadsheet exactly, including which employees get 0).
+            const pf = Math.round(monthlySalary > 15000 ? 1800 : monthlySalary * 0.12);
+            const esic = totalEarned <= 21000 ? Math.ceil(totalEarned * 0.0075) : 0;
+            emp.pf = pf;
+            emp.esic = esic;
+
+            // P.Tax and Income Tax are entered directly by accounts in the
+            // source sheet (they vary per employee/state slab, not a single
+            // formula) - keep them as editable fields, not auto-calculated.
+            emp.p_tax = emp.p_tax === undefined || emp.p_tax === null || emp.p_tax === '' ? 200 : parseFloat(emp.p_tax) || 0;
+            emp.income_tax = parseFloat(emp.income_tax) || 0;
+
+            emp.advance = parseFloat(emp.advance) || 0;
+            emp.loan = parseFloat(emp.loan) || 0;
+
+            const totalDeduction = pf + esic + emp.p_tax + emp.income_tax + emp.advance + emp.loan;
+            emp.total_deduction = totalDeduction;
+            emp.net_salary = totalEarned - totalDeduction;
+
+            // Payment tracking - "Salary Done" in the source sheet is the
+            // actual amount paid (not a yes/no flag), so Balance = what's
+            // still owed. This lets partial payments be tracked correctly.
+            emp.salary_paid = parseFloat(emp.salary_paid) || 0;
+            emp.balance_salary = emp.net_salary - emp.salary_paid;

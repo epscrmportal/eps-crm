@@ -53,3 +53,6 @@ firebase-key.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+# Test output
+__pycache__/

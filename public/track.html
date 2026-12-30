@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en-IN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Track a shipment, EPS Worldwide</title><meta name="robots" content="noindex"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="css/app.css"></head>
+<body><main style="max-width:44rem;margin:0 auto;padding:clamp(1.5rem,5vw,4rem) 1rem">
+<div class="logo" style="color:inherit;padding:0;margin-bottom:1rem"><img src="icon.svg" alt=""><span>EPS Worldwide</span></div>
+<h1 style="margin-bottom:1.2rem">Track your shipment</h1>
+<form class="panel" novalidate><div class="fields"><div class="field"><label for="ref">Tracking or order number</label><input id="ref" autocomplete="off" required placeholder="EPS123456"></div><div class="field"><label for="last4">Last 4 digits of your phone number</label><input id="last4" inputmode="numeric" maxlength="4" autocomplete="off" required></div></div><p style="margin-top:1rem"><button class="btn primary">Track</button></p></form>
+<section id="out" class="block" aria-live="polite"></section></main>
+<script src="vendor/supabase.js"></script><script type="module" src="js/track.js"></script></body></html>

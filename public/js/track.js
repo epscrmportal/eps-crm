@@ -1,0 +1,12 @@
+import { $, html, paint, fmtDate, fmtDateTime, today } from './core.js';
+import { app, init } from './data.js';
+import { route, tag, busy } from './ui.js';
+const SHIP = [['booked', 'Booked'], ['picked_up', 'Picked up'], ['in_transit', 'In transit'], ['out_for_delivery', 'Out for delivery'], ['delivered', 'Delivered']], name = s => ({ returned: 'Returned', cancelled: 'Cancelled' }[s] || (SHIP.find(x => x[0] === s) || SHIP[0])[1]);
+await init(); const out = $('#out'); $('#ref').value = new URLSearchParams(location.search).get('ref') || '';
+$('form').onsubmit = e => { e.preventDefault(); const ref = $('#ref').value.trim(), last = $('#last4').value.trim();
+  if (!ref || !/^\d{4}$/.test(last)) return paint(out, html`<p class="tag bad">Enter the number and exactly 4 digits.</p>`);
+  busy($('form .btn'), async () => { const { data: o, error } = await app.sb.rpc('track_shipment', { ref, phone_last4: last });
+    if (error) return paint(out, html`<p class="tag bad">${error.code === 'CRM04' ? error.message : 'Tracking is not available right now. Please try again in a few minutes.'}</p>`);
+    if (!o) return paint(out, html`<div class="empty"><h2>No shipment found</h2><p>Check the number, and use the last 4 digits of the sender’s or receiver’s phone.</p></div>`);
+    const at = SHIP.findIndex(s => s[0] === o.status);
+    paint(out, html`<p class="trip" style="margin-bottom:1.2rem"><span>${o.origin}</span><i></i><span>${o.destination}</span></p>${at >= 0 ? route(SHIP.map(s => s[1]), at) : html`<p>${tag(name(o.status), 'bad')}</p>`}<p style="margin:1.2rem 0">${o.forwarding_number}, ${o.boxes} ${o.boxes === 1 ? 'box' : 'boxes'}.${o.expected_delivery && at >= 0 && at < 4 ? o.expected_delivery >= today() ? ` Expected by ${fmtDate(o.expected_delivery)}.` : ` It was expected by ${fmtDate(o.expected_delivery)} and is running late.` : ''}${o.help_phone ? html` Questions? Call <a href="tel:${o.help_phone.replace(/[^+\d]/g, '')}">${o.help_phone}</a>.` : ''}</p><ol class="log">${(o.events || []).map(x => html`<li><strong>${name(x.event)}${x.location ? ', ' + x.location : ''}</strong><small>${fmtDateTime(x.at)}</small></li>`)}</ol>`); }); };

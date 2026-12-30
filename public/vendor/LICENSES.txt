@@ -1,0 +1,4 @@
+supabase.js   @supabase/supabase-js 2.49.4   MIT
+xlsx.js       SheetJS Community Edition 0.20.3   Apache-2.0 (npm: @e965/xlsx, the patched release)
+../fonts      IBM Plex Sans   SIL Open Font License 1.1
+../js/icons.js   Lucide icons   ISC

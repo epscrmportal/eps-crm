@@ -1,7 +1,12 @@
 {
   "name": "eps-crm",
-  "version": "1.0.0",
-  "description": "EPS CRM System - Cloud-based with Supabase",
-  "main": "eps-crm-dashboard.html",
-  "private": true
+  "version": "2.13.0",
+  "private": true,
+  "type": "module",
+  "description": "EPS Worldwide CRM: leads, meetings, orders, collections and payroll on Supabase",
+  "scripts": {
+    "start": "node tests/serve.mjs",
+    "test": "node tests/unit.mjs && node tests/billing.mjs"
+  },
+  "engines": { "node": ">=20" }
 }
