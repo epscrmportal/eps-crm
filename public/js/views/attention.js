@@ -1,6 +1,6 @@
 import { today, addDays, addMonths, monthOf, dayOf, startOfDay, money, sum, num, relDay } from '../core.js';
 import { app, all, must, who } from '../data.js';
-import { cancelled, moving, late, outside, stuck, waiting, refundDue, unsorted, noCourierAwb, invoiceOff } from './orders.js';
+import { cancelled, moving, late, outside, stuck, waiting, refundDue, unsorted, unclear, noCourierAwb, invoiceOff } from './orders.js';
 import { customers, cheques as grouped } from './collections.js';
 
 // What needs this person today. The bell, the menu badges and the dashboards all use this one list.
@@ -25,6 +25,8 @@ export async function attention() {
     add(people.filter(p => p.promised === t).length, 'customer who promised to pay today|customers who promised to pay today', 'outstanding|customers?w=today', 'info');
     add(grouped(cheques).length, grouped(cheques).length === 1 ? 'cheque to clear' : 'cheques to clear', 'receipts|receipts?s=cheque_pending', 'due', money(sum(cheques, 'amount')));
     add(app.v5 ? ords.filter(unsorted).length : 0, 'unpaid order from the old CRM to sort out|unpaid orders from the old CRM to sort out', 'outstanding');
+    add(people.filter(p => p.loose).length, 'customer paid without an order being chosen|customers paid without an order being chosen', 'outstanding', 'due', 'The money is not taken off what they owe');
+    add(ords.filter(unclear).length, 'delivered order from the old CRM, payment not known|delivered orders from the old CRM, payment not known', 'outstanding', 'info');
     if (R === 'collections') add(people.filter(p => !p.contacted || p.contacted < addDays(t, -7)).length, 'customer not reminded in the last 7 days|customers not reminded in the last 7 days', 'outstanding|customers?w=quiet', 'info');
   }
   if (is('admin')) {

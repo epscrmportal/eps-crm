@@ -45,6 +45,13 @@ export const ask = (title, text, yes = 'Yes', danger = false, no = 'Go back', ca
   d.addEventListener('close', () => done(r));
 });
 
+// One question with more than two answers: [value, text, kind]. Gives the value, or null for "Go back".
+export const choose = (title, text, options) => new Promise(done => {
+  const d = dialog(html`<div class="dlg"><h2>${title}</h2><p>${text}</p><footer><button class="btn" value="">Go back</button>${options.map(([v, t, kind]) => html`<button class="btn ${kind || ''}" value="${v}">${t}</button>`)}</footer></div>`, { label: title });
+  let r = null; d.onclick = e => { const b = e.target.closest('button'); if (b) { r = b.value || null; d.close(); } };
+  d.addEventListener('close', () => done(r));
+});
+
 // ---------- Forms ----------
 // field: {k, label, type, req, options, hint, span, value, list, min, step, section}
 const CHECKS = {

@@ -130,9 +130,9 @@ function shareOut(all, after) {
 const HEADS = { name: /^(full |contact |lead |customer |client |person )?name$|contact person|^(customer|client|person)$/i, phone: /phone|mobile|contact (no|number)|^number$/i, company: /company|firm|organi[sz]ation|business/i, email: /mail/i, city: /city|location/i, notes: /note|remark|comment/i, lead_status: /quality|status|priority/i, source: /source/i };
 function importLeads(existing, after) {
   const d = dialog(html`<div class="dlg"><h2>Import leads from a sheet</h2><p>Choose an Excel or CSV file with one lead per row and column names above them. It needs a phone number and a name or company. Email, City, Notes, Quality and Source are used if present.</p><p><button class="link" data-act="sample">Download a sample sheet</button></p><input type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="Excel or CSV file"><div id="res"></div><footer><button class="btn" data-act="x">Cancel</button><button class="btn primary" data-act="go" disabled>Import</button></footer></div>`, { label: 'Import leads' });
-  let good = [], skipped = [], head = [];
+  let good = [], skipped = [], head = [], done = 0, tried = -1;
   $('input', d).onchange = async e => {
-    const f = e.target.files[0]; if (!f) return; let sheets; try { sheets = await (await import('./billing.js')).readFile(f); } catch (x) { return paint($('#res', d), html`<p class="tag bad">${x.message}</p>`); } good = []; skipped = [];
+    const f = e.target.files[0]; if (!f) return; let sheets; try { sheets = await (await import('./billing.js')).readFile(f); } catch (x) { return paint($('#res', d), html`<p class="tag bad">${x.message}</p>`); } good = []; skipped = []; done = 0; tried = -1;
     const tidy = r => r.map(c => c instanceof Date ? fmtDate(c.toISOString()) : typeof c === 'number' ? String(c) : String(c ?? '').trim());
     // The column names need not be in the first row, nor on the first sheet.
     let at = null, rows = [], top = 0;
@@ -148,7 +148,12 @@ function importLeads(existing, after) {
     head = rows[top]; paint($('#res', d), html`${strip([['Ready to import', good.length], ['Already in the CRM', dup, 'skipped'], ['Cannot be used', skipped.length - dup, 'skipped']])}${skipped.length ? html`<p style="margin-top:.7rem"><button type="button" class="link" data-act="skipped">Download the ${skipped.length} skipped ${skipped.length === 1 ? 'row' : 'rows'} with the reason</button></p>` : ''}`); $('.primary', d).disabled = !good.length;
   };
   actions(d, { skipped: () => download('leads-skipped.csv', toCsv([['Row', 'Why it was skipped', ...head], ...skipped])), x: () => d.close(), sample: () => download('leads-sample.csv', toCsv([['Name', 'Phone', 'Company', 'Email', 'City', 'Quality', 'Source', 'Notes'], ['Asha Mehta', '9800000001', 'Mehta Textiles', 'asha@example.com', 'Bhiwandi', 'warm', 'Referral', 'Ships weekly to Delhi']])),
-    go: (_, el) => busy(el, async () => { for (let i = 0; i < good.length; i += 500) await insertQuiet('contacts', good.slice(i, i + 500)); toast(`${good.length} leads imported. They are free to claim.`); d.close(); after(); }) });
+    go: (_, el) => busy(el, async () => {
+      // 500 at a time. If the connection drops, pressing Import again goes on where it stopped.
+      if (app.v5) good.forEach(r => { r.request_id ??= newOnce().id; });
+      for (; done < good.length; done += 500) { const part = good.slice(done, done + 500);
+        if (tried === done && app.v5 && (await must(app.sb.from('contacts').select('id').eq('request_id', part[0].request_id))).length) continue;
+        tried = done; try { await insertQuiet('contacts', part); } catch (e) { if (done) e.message = `${done} of ${good.length} leads are saved. ${e.message} Press Import again to add the rest; none is added twice.`; throw e; } } toast(`${good.length} leads imported. They are free to claim.`); d.close(); after(); }) });
 }
 
 // ---------- One lead ----------

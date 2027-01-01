@@ -41,6 +41,8 @@ export const dateWords = v => /^\d{4}-\d\d-\d\d$/.test(v || '') ? f({ weekday: '
 export const fmtMonth = m => f({ month: 'long', year: 'numeric' }, new Date(m + '-15T12:00:00Z'));
 export const fmtTime = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 export const ago = d => { const n = daysBetween(dayOf(d), today()); return isNaN(n) ? '–' : n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`; };
+// The year is left out while it is clear: in January, 31 December is the one just gone.
+export const fmtNear = d => Math.abs(daysBetween(today(), dayOf(d))) < 300 ? fmtShort(d) : fmtDate(d);
 export const relDay = d => { const n = daysBetween(today(), dayOf(d)); return isNaN(n) ? '–' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : n < 0 ? `${-n} days late` : `In ${n} days`; };
 
 // ---------- Numbers ----------

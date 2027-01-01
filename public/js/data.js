@@ -174,7 +174,7 @@ export async function startSession(session) {
   app.user = session.user; app.email = (session.user.email || '').toLowerCase();
   const settings = await app.sb.from('crm_settings').select('*');
   const s = Object.fromEntries((settings.data || []).map(r => [r.key, r.value]));
-  app.v2 = num2(s.schema?.version) >= 2; app.v3 = num2(s.schema?.version) >= 3; app.v5 = num2(s.schema?.version) >= 5; app.v6 = num2(s.schema?.version) >= 6; app.v7 = num2(s.schema?.version) >= 7; app.v8 = num2(s.schema?.version) >= 8; app.v9 = num2(s.schema?.version) >= 9; app.v10 = num2(s.schema?.version) >= 10; app.v11 = num2(s.schema?.version) >= 11; app.v12 = num2(s.schema?.version) >= 12; kept.clear(); app.oldCompany = s.old_invoice_company || null; app.billing = !!s.billing?.ready;
+  app.v2 = num2(s.schema?.version) >= 2; app.v3 = num2(s.schema?.version) >= 3; app.v5 = num2(s.schema?.version) >= 5; app.v6 = num2(s.schema?.version) >= 6; app.v7 = num2(s.schema?.version) >= 7; app.v8 = num2(s.schema?.version) >= 8; app.v9 = num2(s.schema?.version) >= 9; app.v10 = num2(s.schema?.version) >= 10; app.v11 = num2(s.schema?.version) >= 11; app.v12 = num2(s.schema?.version) >= 12; app.v13 = num2(s.schema?.version) >= 13; kept.clear(); app.oldCompany = s.old_invoice_company || null; app.billing = !!s.billing?.ready;
   app.company = { ...cfg.COMPANY, ...(s.company || {}) };
   app.targets = s.targets || cfg.TARGETS; app.usualDays = s.delivery_days || {}; app.tiers = s.incentive_tiers || cfg.INCENTIVE_TIERS;
 

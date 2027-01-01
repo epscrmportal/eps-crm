@@ -103,6 +103,12 @@ export function readLines(rows, header, at, head) {
   const kinds = head.map(moneyKind), tax = kinds.flatMap((k, i) => k === 'tax' ? [i] : []);
   // 11/25/2026 can only be the 25th of November: then the whole column is month first.
   const two = rows.slice(header + 1).map(r => at.line_date === undefined || r[at.line_date] instanceof Date ? null : text(r[at.line_date]).match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d{2,4}/)).filter(Boolean), us = two.some(m => +m[2] > 12) && !two.some(m => +m[1] > 12);
+  // A sheet typed day first and opened in an Excel set to month first (or the other way round): days up to 12 became real
+  // dates with day and month swapped, and only the others stayed text. Then no text has such a day, and no date a later one.
+  const cells = at.line_date === undefined ? [] : rows.slice(header + 1).map(r => r[at.line_date]).filter(v => v instanceof Date).map(v => isoDate(v)).filter(Boolean), swap = s => `${s.slice(0, 4)}-${s.slice(8)}-${s.slice(5, 7)}`;
+  const inText = new Set(two.map(m => pad(us ? +m[1] : +m[2]))), fit = f => cells.filter(s => inText.has(f(s).slice(5, 7))).length;
+  const turned = cells.length > 0 && two.length > 0 && two.every(m => +m[us ? 2 : 1] > 12) && cells.every(s => +s.slice(8) <= 12) && fit(swap) > fit(s => s);
+  const dated = v => { const s = isoDate(v, us); return turned && v instanceof Date && s ? swap(s) : s; };
   rows.slice(header + 1).forEach((r, n) => {
     const g = k => at[k] === undefined || at[k] === '' ? '' : r[at[k]], amt = cost(r, at), raw = g('awb'), ref = g('ref_awb');
     if (damaged(raw) || damaged(ref)) { broken++; return; }
@@ -113,9 +119,9 @@ export function readLines(rows, header, at, head) {
     }
     if (amt === null) { noAmount++; return; }
     const cell = g('weight'), w = amount(cell), small = grams || /\d\s*(gms?|grams?|g)\.?$/i.test(text(cell));
-    lines.push({ awb: text(raw), ref_awb: text(ref) || null, client: text(g('client')) || null, invoice_no: text(g('invoice_no')) || null, carrier: text(g('carrier')) || null, note: text(g('note')).slice(0, 120) || null, line_date: isoDate(g('line_date'), us), destination: text(g('destination')) || null, weight: w === null || w <= 0 ? null : round2(small ? w / 1000 : w), amount: amt, shared: 0 });
+    lines.push({ awb: text(raw), ref_awb: text(ref) || null, client: text(g('client')) || null, invoice_no: text(g('invoice_no')) || null, carrier: text(g('carrier')) || null, note: text(g('note')).slice(0, 120) || null, line_date: dated(g('line_date')), destination: text(g('destination')) || null, weight: w === null || w <= 0 ? null : round2(small ? w / 1000 : w), amount: amt, shared: 0 });
   });
-  return { lines, extra, noAmount, broken, total: round2(lines.reduce((s, l) => s + l.amount, 0)) };
+  return { lines, extra, noAmount, broken, turned: turned ? cells.length : 0, total: round2(lines.reduce((s, l) => s + l.amount, 0)) };
 }
 // Spread charges made on the whole bill over its AWBs, in proportion to what each one cost.
 export function spread(lines, whole) {
@@ -135,6 +141,21 @@ export function shareOut(lines, extras) {
   }
   for (const { ids, sum } of groups.values()) spread(ids.map(i => lines[i]), round2(sum)).forEach((l, n) => { add[ids[n]] += l.shared; });
   return { lines: lines.map((l, i) => ({ ...l, shared: round2(add[i]) })), over };
+}
+
+// How much of a saved file is in a new one. Half of its AWBs or more: the new file is probably a later version of it.
+export function overlap(was, now) {
+  const a = new Set(was.map(l => awbKey(l.awb))), b = new Set(now.map(l => awbKey(l.awb))), both = [...a].filter(k => b.has(k)).length;
+  return { both, of: a.size, gone: a.size - both, newer: both >= 3 && both >= a.size / 2 };
+}
+// One line of one invoice can be in two files, when a month is exported twice. It was billed once, so it counts once: the
+// newest file's row stays. Without an invoice number nobody can tell, so those rows are all kept. A courier that lists an
+// old invoice again in a later month may be charging twice, so that is not touched either.
+export function onceOnly(lines) {
+  const most = new Map(), files = new Map(), key = l => l.invoice_no ? [l.side, l.side === 'courier' ? name(l.party) + l.month : '', awbKey(l.awb), awbKey(l.ref_awb), String(l.invoice_no).trim().toUpperCase(), num(l.amount), num(l.weight), l.line_date || ''].join('|') : null;
+  for (const l of lines) { const k = key(l); if (!k) continue; const f = k + '#' + l.file_id, n = (files.get(f) || 0) + 1; files.set(f, n); most.set(k, Math.max(most.get(k) || 0, n)); }
+  const used = new Map(), out = []; for (let i = lines.length - 1; i >= 0; i--) { const k = key(lines[i]); if (k) { const n = used.get(k) || 0; if (n >= most.get(k)) continue; used.set(k, n + 1); } out.push(lines[i]); }
+  return out.reverse();
 }
 
 // ---------- Comparing ----------

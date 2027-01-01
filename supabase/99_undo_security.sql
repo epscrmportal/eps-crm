@@ -14,7 +14,7 @@ do $$ declare r record; t text; begin
     execute format('alter table public.%I %s row level security', r.tablename, case when r.rls_on then 'enable' else 'disable' end);
   end loop;
   drop table public.crm_policy_backup;
-  -- These rules would also stop version 1 from marking an order as paid. To go back to version 2, run 01 to 12 again.
+  -- These rules would also stop version 1 from marking an order as paid. To go back to version 2, run 01 to 13 again.
   foreach t in array array['crm_orders_guard','crm_orders_safe','crm_walk_in_guard','crm_keep_invoiced','crm_orders_final'] loop execute format('drop trigger if exists %I on public.orders', t); end loop;
   drop trigger if exists crm_advance_left on public.payroll_entries; drop trigger if exists crm_meetings_check on public.meetings; drop trigger if exists crm_no_double on public.vehicles; drop trigger if exists crm_no_double on public.employees;
 end $$;

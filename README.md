@@ -26,10 +26,11 @@ Pick a quiet hour. Steps 2 to 4 should be done together.
    - `supabase/09_hardening.sql` refuses impossible dates, keeps two people's payroll changes apart, gives order and receipt numbers at the moment of saving, limits guessing on the tracking page and makes the activity log strict.
    - `supabase/10_handover.sql` refuses our own numbers as a courier AWB and lets a wrong handover be undone for 15 minutes.
    - `supabase/11_joining_and_cheques.sql` adds a joining day and a last day for payroll staff, the day a cheque bounced, and names in the payroll lines of the audit log.
-   - `supabase/12_ended_contracts.sql` asks before a walk-in order is booked for a client whose contract ended in the last 90 days. **If you ever run an earlier script again, run every later one again after it.**
-   - **Coming from version 2.12:** run 12 only. **From 2.11:** run 11 and 12. **From 2.10:** run 10 to 12. **From 2.9:** run 09 to 12. **From 2.8:** run 08 to 12. **From 2.7:** run 07 to 12. **From 2.6:** run 05 to 12. **From 2.5:** run 03 and 05 to 12. **From 2.4 or earlier 2.x:** run 02 to 12, in that order.
-   - Replace the files right after running 12, and ask everyone to reload the page. Then remove and add again any bill saved in the billing check, because 2.4 could leave out surcharges.
-   - If something goes wrong, `supabase/99_undo_security.sql` puts the old access rules back and switches off the new order rules, so version 1 works again. To return to version 2, run 01 to 12 again.
+   - `supabase/12_ended_contracts.sql` asks before a walk-in order is booked for a client whose contract ended in the last 90 days.
+   - `supabase/13_second_thoughts.sql` keeps figures right when they are corrected later: advances, leave in saved months, payments saved without an order, delivered orders of the old CRM, and cash of days already counted. **If you ever run an earlier script again, run every later one again after it.**
+   - **Coming from version 2.12 or 2.13:** run 12 and 13. **From 2.11:** run 11 to 13. **From 2.10:** run 10 to 13. **From 2.9:** run 09 to 13. **From 2.8:** run 08 to 13. **From 2.7:** run 07 to 13. **From 2.6:** run 05 to 13. **From 2.5:** run 03 and 05 to 13. **From 2.4 or earlier 2.x:** run 02 to 13, in that order.
+   - Replace the files right after running 13, and ask everyone to reload the page. Then remove and add again any bill saved in the billing check, because 2.4 could leave out surcharges.
+   - If something goes wrong, `supabase/99_undo_security.sql` puts the old access rules back and switches off the new order rules, so version 1 works again. To return to version 2, run 01 to 13 again.
 4. **Deploy.** Replace the files in the GitHub repository with these and push. Vercel needs no build settings. Old page links go to the new home page.
 5. **In Supabase > Authentication,** turn off public sign-ups, and add your site address under URL Configuration so password and invite links work.
 6. **Set up email, or invites and “Forgot password” will not reach your staff.** Supabase's own email service only sends to members of your Supabase team, and only 2 messages an hour. In **Authentication > Emails > SMTP settings**, switch on custom SMTP and fill in the host, port, user name and password of the service that sends EPS's email (Google Workspace, Zoho Mail, Microsoft 365 or a service such as Resend). Then use **Logins and roles > Invite someone** with an address of your own to check that it arrives.
@@ -133,7 +134,7 @@ These hold whatever a screen does:
 - **Order and receipt numbers** are given at the moment of saving, so a save that fails leaves no gap. Deleting a saved order still does.
 - **Joining and leaving:** a person is paid from “Joined on” to “Last day”. Someone who left stays in the payroll of their last month. A person without a joining day counts as always having been here, so fill it in for anyone who joined in a month you still have to pay.
 - **Half days:** as in the old payroll sheet, one half day takes off a day and a half of pay. If it should be half a day, an admin fills in “A half day costs half a day, from” in Settings, Company details. Months before that month keep their figures. Ask Accounts first, because it changes salaries.
-- **Advances:** never more is taken back than the salary can bear. The rest stays on the person for the next month.
+- **Advances:** never more is taken back than the salary can bear. The rest stays on the person for the next month. No more can be taken back than the person owes, so a new advance is added under Payroll staff first.
 - **Bounced cheques:** the customer goes to the top of Outstanding with a red tag until they pay or promise again.
 - **Two people on one payroll:** both changes are kept. If both changed the same thing, the CRM asks whose stays.
 - **Calling:** a click on “Not reachable” or “Wrong number” saves at once. With the keys 1 to 4, press Enter to save, so a stray key never counts as a call.
@@ -143,9 +144,12 @@ These hold whatever a screen does:
 - **Voiding a receipt** needs a reason, and after the same day only an admin can do it. Admins see every voided receipt.
 - **Lowering an order's amount needs a reason.** The audit log keeps both figures.
 - **Old CRM invoices** cannot be changed or deleted, and keep the company details they were issued with.
-- **Payslips** keep the salary of their month. After a raise, press **Use ₹…** on a month if the new salary applies to it.
+- **Payslips** keep the salary and the leave of their month. A new leave balance under Payroll staff counts from the next month that is saved. After a raise, press **Use ₹…** on a month if the new salary applies to it.
 - **One login, one incentive:** two employee records with the same email are counted once. The same email or vehicle cannot be added twice.
 - **Employees, vendors, contracts and vehicles:** changes by two admins are both kept, and the same detail is never overwritten unseen.
+- **Payments without an order:** if that customer owes money, the CRM asks whether the payment is for it. Money kept without an order is shown on the customer under Outstanding, and can be put on an order there.
+- **Cash** older than 7 days can only be added by an admin, because that day is already counted. Bank payments can be added later.
+- **Delivered orders of the old CRM** do not say whether they were paid. They are listed under Outstanding, to be marked as already paid or still owed.
 - **Refunds** can be dated up to 7 days back; an older one needs an admin. Cancelling a paid order puts the money on the Refunds page until it is paid back, or recorded as “Not refunded” with a reason.
 - **Walk-in or corporate:** an exact match is blocked, and only an admin can allow it, with a reason. A close match, such as “Lotus Garment”, asks first.
 
@@ -161,6 +165,7 @@ Each month:
    - A charge made on the whole bill, such as one fuel surcharge line, is shared over all its AWBs.
    - **Type the total before GST from the printed bill.** If it differs from the file, the CRM says by how much, and the month keeps a warning.
 2. **Add client billing:** exported from Xpresion with one row per AWB. It must include the **forwarding number**, which is the courier's own AWB. That is how the two sides are matched. Use amounts before GST. A courier partner column helps when two couriers use the same number.
+   - **A newer file for the same month:** if half or more of an older file's AWBs are in it, the CRM offers to replace the old file. Choose that for a fresh export or a complete bill, and keep both only when it really is a second bill.
 3. Work through **Still to sort out**. Open a row to see why it is there, then press **Mark as done** and say what was done. It comes back if a new problem appears, or if you marked it as billed and the next client billing does not have it. Work left from earlier months is shown at the top.
 
 | Shown as | Meaning |
@@ -173,7 +178,7 @@ Each month:
 | Client billed for less weight | The courier charged a higher weight |
 | Client billed for more weight | At least 1 kg and 20% more than the courier charged for |
 | Unusually high margin | Above the limit set at the top of the page, 60% to start with |
-| Listed twice, check | The same row twice on one bill. It may be a repeat or separate pieces |
+| Listed twice, check | The same row twice on one bill. It may be a repeat or separate pieces. It is left out of the difference until it is marked as done |
 | Check the match | The match is not certain. It is left out of the difference. An invoice date is not used for this, only the day the parcel was sent |
 | Client billing not added yet | Nothing can be said until that month's client billing is in |
 

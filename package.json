@@ -1,6 +1,6 @@
 {
   "name": "eps-crm",
-  "version": "2.13.0",
+  "version": "2.14.0",
   "private": true,
   "type": "module",
   "description": "EPS Worldwide CRM: leads, meetings, orders, collections and payroll on Supabase",
